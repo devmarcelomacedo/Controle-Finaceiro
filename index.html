@@ -1,0 +1,128 @@
+<!DOCTYPE html><html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Controle Financeiro</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+body{font-family:Arial;margin:0;background:linear-gradient(135deg,#6a11cb,#2575fc);}
+.container{max-width:900px;margin:auto;padding:15px;}
+.card{background:#fff;border-radius:15px;padding:15px;margin-bottom:15px;box-shadow:0 5px 15px rgba(0,0,0,.1)}
+h1{text-align:center;color:#fff}
+.balance{text-align:center;font-size:2em}
+form{display:grid;gap:10px}
+input,select,button{padding:12px;border-radius:10px;border:1px solid #ccc;font-size:16px}
+button{background:#2575fc;color:#fff;border:none}
+.transaction{display:flex;justify-content:space-between;align-items:center;padding:10px;border-bottom:1px solid #eee;font-size:14px}
+.income{color:green}
+.expense{color:red}
+.delete{background:red;color:#fff;border:none;padding:5px 10px;border-radius:5px}
+@media(max-width:600px){
+.balance{font-size:1.5em}
+.transaction{flex-direction:column;align-items:flex-start;gap:5px}
+}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>💰 Controle Financeiro</h1><div class="card">
+Saldo Atual
+<div class="balance" id="balance">R$ 0,00</div>
+</div><div class="card">
+<form id="form">
+<input id="description" placeholder="Descrição" required>
+<input id="amount" type="number" placeholder="Valor" required>
+<select id="type">
+<option value="income">Entrada</option>
+<option value="expense">Saída</option>
+</select>
+<select id="category">
+<option>Salário</option>
+<option>Alimentação</option>
+<option>Transporte</option>
+<option>Outros</option>
+</select>
+<input type="date" id="date">
+<button>Adicionar</button>
+</form>
+</div><div class="card">
+<canvas id="chart"></canvas>
+</div><div class="card">
+<input id="filter" placeholder="Buscar...">
+<div id="transactions"></div>
+</div>
+</div><script>
+let transactions=[];
+
+try{
+const data=JSON.parse(localStorage.getItem('transactions'));
+if(Array.isArray(data)){
+transactions=data.filter(t=>t && t.description && !isNaN(t.amount));
+}
+}catch{localStorage.removeItem('transactions')}
+
+const balanceEl=document.getElementById('balance');
+const transactionsEl=document.getElementById('transactions');
+
+function format(v){return Number(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}
+function save(){localStorage.setItem('transactions',JSON.stringify(transactions))}
+
+function update(){
+let balance=0,income=0,expense=0;
+transactionsEl.innerHTML='';
+
+const filter=document.getElementById('filter').value.toLowerCase();
+
+transactions.filter(t=>t.description.toLowerCase().includes(filter)).forEach(t=>{
+let div=document.createElement('div');
+div.className='transaction';
+
+if(t.type==='income'){balance+=t.amount;income+=t.amount;}else{balance-=t.amount;expense+=t.amount;}
+
+div.innerHTML=`
+<div>${t.description} (${t.category})</div>
+<div class="${t.type}">${format(t.amount)}</div>
+<button class="delete">X</button>
+`;
+
+div.querySelector('button').onclick=()=>{
+transactions=transactions.filter(x=>x.id!==t.id);
+save();update();
+};
+
+transactionsEl.appendChild(div);
+});
+
+balanceEl.innerText=format(balance);
+
+if(window.chart)chart.destroy();
+chart=new Chart(document.getElementById('chart'),{
+type:'doughnut',
+data:{labels:['Entrada','Saída'],datasets:[{data:[income,expense]}]}
+});
+
+save();
+}
+
+form.onsubmit=e=>{
+e.preventDefault();
+let t={
+id:Date.now(),
+description:description.value.trim(),
+amount:parseFloat(amount.value),
+type:type.value,
+category:category.value,
+date:date.value
+};
+
+if(!t.description||isNaN(t.amount)||t.amount<=0){alert('Preencha corretamente');return}
+
+transactions.unshift(t);
+save();update();form.reset();
+};
+
+filter.oninput=update;
+
+update();
+</script></body>
+</html>
